@@ -680,7 +680,22 @@ $('avBtn').onclick=()=>openProfile();
 /* ===== GPS ===== */
 function setGps(cls,txt){const g=$('gps');g.className='gps '+cls;$('gpsTxt').textContent=txt}
 let geoId=null,geoErr=0,geoLastOk=0,geoRetryT=null,bgWatcher=null,bgMode=null;
-const BG=plug('BackgroundGeolocation');
+const BG=plug('BackgroundGeolocation'),TN=plug('TrackNotify');
+/* notificação ao vivo na tela bloqueada (só no app Android) */
+let tnLast=0,tnAvatar=false;
+function liveNotif(force){
+  if(!TN||!S||S.end||S.sim)return;const now=Date.now();if(!force&&now-tnLast<4000)return;tnLast=now;
+  try{
+    const el=movingSec(S),verb=S.mode==='bike'?'Pedalando':'Caminhando',avg=el>5?S.prog/el*3.6:0;
+    const info=`${nf2.format(S.gpsDist/1000)} km · ${nf1.format(fixSpd||0)} km/h agora · média ${nf1.format(avg)} km/h`;
+    if(!tnAvatar&&USER&&USER.photo){tnAvatar=true;TN.setAvatar({data:USER.photo}).catch(()=>{})}
+    TN.update({title:S.paused?`TrackVibe · ${S.autoPaused?'Pausa automática':'Pausado'}`:`TrackVibe · ${verb}`,
+      text:S.paused?`Pausado em ${dur(el,el>=3600)} · ${info}`:info,
+      sub:S.free?'Rota livre':`${S.routeName} · ${nf0.format(Math.min(100,S.prog/S.routeLen*100))}%`,
+      paused:!!S.paused,base:Date.now()-Math.round(el*1000),progress:S.free?-1:Math.round(Math.min(1,S.prog/S.routeLen)*1000)}).catch(()=>{});
+  }catch(e){}
+}
+if(TN){try{TN.addListener('action',e=>{if(!S||S.end||!e)return;if(e.action==='toggle'){if(S.paused)resumeRide(false);else pauseRide(false)}})}catch(e){}}
 async function startGeo(){
   if(BG){
     const wantBg=!!(S&&!S.end&&!S.sim);
@@ -691,7 +706,8 @@ async function startGeo(){
     try{bgMode=wantBg;bgWatcher=await BG.addWatcher(opt,(loc,err)=>{
       if(err){geoErr=err.code==='NOT_AUTHORIZED'?1:2;setGps('err',geoErr===1?'GPS negado · toque aqui':'Sem sinal de GPS');return}
       if(!loc)return;geoErr=0;geoLastOk=Date.now();if(sim)return;
-      onFix(loc.latitude,loc.longitude,loc.accuracy||20,loc.speed,loc.altitude,loc.time||Date.now())})}
+      onFix(loc.latitude,loc.longitude,loc.accuracy||20,loc.speed,loc.altitude,loc.time||Date.now())});
+      if(wantBg)setTimeout(()=>liveNotif(true),500)}
     catch(e){setGps('err','GPS indisponível')}
     return;
   }
@@ -759,7 +775,7 @@ function onFix(lat,lon,acc,spd,alt,t){
   if(!S.track.length||t-S.track[S.track.length-1][0]>=3000)S.track.push([t,Math.round(S.prog),alt!=null?Math.round(alt*10)/10:null,+lat.toFixed(6),+lon.toFixed(6),Math.round(S.gpsDist)]);
   lastFixAt=Date.now();
   store.set('ride',S);
-  renderLive();renderSpeed();
+  renderLive();renderSpeed();liveNotif();
   if(RT&&S.prog>RT.LEN-60&&hav([lat,lon],RT.PTS[RT.PTS.length-1])<35&&!S.nearEnd&&!sim){S.nearEnd=true;toast('Chegou ao ponto final. Segure ■ para finalizar.',5000)}
 }
 
@@ -834,7 +850,7 @@ function renderLive(){
   if(Date.now()-lastFixAt>15000&&!sim&&lastFixAt&&!S.paused)setGps('err','GPS sem atualização');
   drawMarker();
 }
-setInterval(()=>{if(S&&!S.end)renderLive()},1000);
+setInterval(()=>{if(S&&!S.end){renderLive();liveNotif()}},1000);
 function tickClock(){const d=new Date();$('dDate').textContent=`${pad(d.getDate())}/${pad(d.getMonth()+1)}`;$('dTime').textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}`}
 tickClock();setInterval(tickClock,10000);
 let AUTOP=store.get('autopause')??true;
@@ -853,14 +869,14 @@ $('mainBtn').onclick=()=>{
 function pauseRide(auto,pt){
   if(!S||S.end||S.paused)return;
   S.paused=true;S.pauseAt=nowMs();S.autoPaused=!!auto;S.pauses=(S.pauses||0)+1;S.pausePt=pt||(last?{lat:last.lat,lon:last.lon}:null);
-  if(!S.sim)store.set('ride',S);buzz(auto?[60,80,60]:40);renderLive();
+  if(!S.sim)store.set('ride',S);buzz(auto?[60,80,60]:40);renderLive();liveNotif(true);
   $('hint').textContent=auto?'Pausa automática: retoma sozinho quando você voltar a andar.':'Pausado. Toque na pílula para retomar ou segure ■ para finalizar.';
   toast(auto?'Pausa automática: você parou.':'Percurso pausado.');
 }
 function resumeRide(auto){
   if(!S||!S.paused)return;
   S.pausedMs=(S.pausedMs||0)+(nowMs()-S.pauseAt);S.paused=false;S.autoPaused=false;S.pausePt=null;S.slowSince=null;
-  if(!S.sim)store.set('ride',S);buzz(40);renderLive();
+  if(!S.sim)store.set('ride',S);buzz(40);renderLive();liveNotif(true);
   $('hint').textContent='Toque na pílula para pausar. Segure ■ por 1,5 s para finalizar.';
   toast(auto?'Movimento detectado: percurso retomado.':'Percurso retomado.');
 }
@@ -905,7 +921,8 @@ function startRide(isSim){
      routeId:free?null:RT.id,routeName:free?'Rota livre':RT.name,routeLen:free?null:RT.LEN};
   last=null;if(!isSim)store.set('ride',S);
   $('hint').textContent=`Início registrado às ${hhmmss(S.start)}.`;
-  lockScreen();renderLive();drawProfile();if(!isSim&&BG)startGeo();
+  lockScreen();renderLive();drawProfile();
+  if(!isSim&&TN){tnAvatar=false;TN.requestPermission().catch(()=>{}).finally(()=>{if(BG)startGeo()})}else if(!isSim&&BG)startGeo();
   $('hint').textContent=`Início ${hhmmss(S.start)} · toque na pílula para pausar, segure ■ para finalizar.`;
   if(!isSim)toast(MODE==='bike'?'Percurso iniciado. Boa pedalada!':'Percurso iniciado. Boa caminhada!');
 }
