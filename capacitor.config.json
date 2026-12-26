@@ -1,0 +1,8 @@
+{
+  "appId": "com.erickcesar.trackvibe",
+  "appName": "TrackVibe",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
