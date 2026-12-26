@@ -1198,6 +1198,14 @@ let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{dra
 
 /* ===== vídeo do percurso ===== */
 const ML_JS='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',ML_CSS='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+async function pickEncoder(w,h,fps){
+  if(!window.VideoEncoder||!window.VideoFrame)return null;
+  for(const codec of ['avc1.640028','avc1.4d0028','avc1.42002a','avc1.640033']){
+    const cfg={codec,width:w,height:h,bitrate:w>=1080?10e6:6e6,framerate:fps,avc:{format:'avc'}};
+    try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return r.config||cfg}catch(e){}
+  }
+  return null;
+}
 function pickMime(){for(const m of ['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return ''}
 const loadImg=src=>new Promise((ok,no)=>{if(!src)return no();const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, eo=t=>1-Math.pow(1-t,3), cl=t=>Math.max(0,Math.min(1,t)), lerp=(a,b,t)=>a+(b-a)*t;
@@ -1232,7 +1240,9 @@ async function makeVideo(r){
     let up=0;if(prof)for(let i=1;i<prof.length;i++){const dz=prof[i].z-prof[i-1].z;if(dz>0)up+=dz}
     const avatar=await loadImg(user.photo).catch(()=>null);
     try{await Promise.all([document.fonts.load('600 40px Outfit'),document.fonts.load('400 40px Outfit')])}catch(e){}
-    const VW=720,VH=1280,cv=document.createElement('canvas');cv.width=VW;cv.height=VH;const c=cv.getContext('2d');$('vStage').appendChild(cv);
+    const VW=720,VH=1280,cv=document.createElement('canvas');
+    let SC=1.5;if(window.VideoEncoder){const ok=await pickEncoder(1080,1920,30);if(!ok)SC=1}
+    cv.width=Math.round(VW*SC);cv.height=Math.round(VH*SC);const c=cv.getContext('2d');$('vStage').appendChild(cv);
     // bounds
     let minX=180,minY=90,maxX=-180,maxY=-90;P.forEach(p=>{minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1])});
     const ctr=[(minX+maxX)/2,(minY+maxY)/2];
@@ -1246,7 +1256,7 @@ async function makeVideo(r){
     try{
       loadCss(ML_CSS);await loadScript(ML_JS);if(cancelled)return;
       host=document.createElement('div');host.className='mlhost';document.body.appendChild(host);cleanupFns.push(()=>host.remove());
-      ml=new maplibregl.Map({container:host,interactive:false,attributionControl:false,preserveDrawingBuffer:true,fadeDuration:0,pixelRatio:1,maxPitch:70,
+      ml=new maplibregl.Map({container:host,interactive:false,attributionControl:false,preserveDrawingBuffer:true,fadeDuration:0,pixelRatio:SC,maxPitch:70,
         center:ctr,zoom:zOv,pitch:45,bearing:0,
         style:{version:8,sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18},
           trk:{type:'geojson',lineMetrics:true,data:{type:'Feature',geometry:{type:'LineString',coordinates:P}}}},
@@ -1268,30 +1278,26 @@ async function makeVideo(r){
     const fake=(lon,lat,cam)=>{const s=256*Math.pow(2,cam.zoom)/(40075016*Math.cos(cam.center[1]*rad));
       let x=(lon-cam.center[0])*111320*Math.cos(cam.center[1]*rad)*s,y=-(lat-cam.center[1])*110540*s;const b=-cam.bearing*rad,xr=x*Math.cos(b)-y*Math.sin(b),yr=x*Math.sin(b)+y*Math.cos(b);
       const pit=cam.pitch*rad,z=1+(-yr)*Math.sin(pit)/1400;const cy=(cam.pt||0)+(VH-(cam.pb||0)-(cam.pt||0))/2;return {x:VW/2+xr/z,y:cy+yr*Math.cos(pit)/z}};
-    // gravação
-    const mime=pickMime();const stream=cv.captureStream(30);
-    const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:6e6}:{videoBitsPerSecond:6e6});const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-    const stopped=new Promise(ok=>rec.onstop=ok);
-    st('Gravando · mantenha a tela ligada');
-    const T=30,T1=2,T2=3.2,T3=16,T4=17.4,T5=24;
+    // gravação: quadro a quadro com WebCodecs (MP4 completo, com duração certa); senão MediaRecorder
+    const T=30,FPS=30,T1=2,T2=3.2,T3=16,T4=17.4,T5=24;
     const avg=r.dur>0?r.gps/r.dur*3.6:0;
     const ov0={center:ctr,zoom:zOv,pitch:48,bearing:-12,pt:300,pb:520};
     const runCam=f=>({center:at(f),zoom:zRun,pitch:60,bearing:headAt(f),pb:360});
-    let smB=headAt(0),t0=null;rec.start(250);
-    const frame=now=>{
-      if(cancelled){try{rec.stop()}catch(e){}return}
-      if(t0==null)t0=now;const t=(now-t0)/1000;bar(.3+.7*Math.min(1,t/T));
+    let smB=headAt(0);
+    const camAt=t=>{
       let f=0,cam;
       if(t<T1){cam={...ov0,bearing:-12+t*3};f=0}
       else if(t<T2){const k=ease((t-T1)/(T2-T1)),rc=runCam(0);cam={center:[lerp(ov0.center[0],rc.center[0],k),lerp(ov0.center[1],rc.center[1],k)],zoom:lerp(ov0.zoom,rc.zoom,k),pitch:lerp(48,60,k),bearing:lerpAng(-12+T1*3,rc.bearing,k),pt:300*(1-k),pb:lerp(520,360,k)};smB=rc.bearing}
       else if(t<T3){f=ease((t-T2)/(T3-T2));const rc=runCam(f);smB=lerpAng(smB,rc.bearing,.06);cam={...rc,bearing:smB}}
       else if(t<T4){f=1;const k=ease((t-T3)/(T4-T3)),rc=runCam(1);cam={center:[lerp(rc.center[0],ctr[0],k),lerp(rc.center[1],ctr[1],k)],zoom:lerp(rc.zoom,zOv-.15,k),pitch:lerp(60,50,k),bearing:lerpAng(smB,smB+20,k),pt:300*k,pb:lerp(360,560,k)}}
       else{f=1;cam={center:ctr,zoom:zOv-.15,pitch:50,bearing:smB+20+(t-T4)*4,pt:300,pb:560}}
-      const trailF=t<T2?0:f;
-      // fundo
-      if(ml){ml.jumpTo({center:cam.center,zoom:cam.zoom,pitch:cam.pitch,bearing:cam.bearing,padding:{top:cam.pt||0,bottom:cam.pb||0,left:0,right:0}});
-        const g=['step',['line-progress'],ACC,Math.max(.0001,trailF),'rgba(0,0,0,0)'];ml.setPaintProperty('trail','line-gradient',g);ml.setPaintProperty('glow','line-gradient',g);
-        c.drawImage(ml.getCanvas(),0,0,VW,VH)}
+      return {cam,f,trailF:t<T2?0:f};
+    };
+    const applyCam=st=>{if(!ml)return;const cam=st.cam;ml.jumpTo({center:cam.center,zoom:cam.zoom,pitch:cam.pitch,bearing:cam.bearing,padding:{top:cam.pt||0,bottom:cam.pb||0,left:0,right:0}});
+      const g=['step',['line-progress'],ACC,Math.max(.0001,st.trailF),'rgba(0,0,0,0)'];ml.setPaintProperty('trail','line-gradient',g);ml.setPaintProperty('glow','line-gradient',g)};
+    const paint=(t,st)=>{
+      const {cam,f,trailF}=st;c.setTransform(SC,0,0,SC,0,0);
+      if(ml)c.drawImage(ml.getCanvas(),0,0,VW,VH);
       else{const bg=c.createLinearGradient(0,0,0,VH);bg.addColorStop(0,'#0d1620');bg.addColorStop(1,'#1b2430');c.fillStyle=bg;c.fillRect(0,0,VW,VH);
         c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=1;for(let i=-20;i<=20;i++){const a=fake(cam.center[0]+i*.002,cam.center[1]-.05,cam),b=fake(cam.center[0]+i*.002,cam.center[1]+.05,cam);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}
         const path=(upto)=>{c.beginPath();const n=Math.max(2,Math.round(P.length*upto));for(let i=0;i<n;i++){const q=fake(P[i][0],P[i][1],cam);i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)}};
@@ -1335,15 +1341,50 @@ async function makeVideo(r){
         c.fillStyle=NAVY;c.beginPath();c.arc(0,-120,46,0,7);c.fill();c.strokeStyle=ACC;c.lineWidth=7;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(-26,-110);c.bezierCurveTo(-12,-110,-12,-132,0,-132);c.bezierCurveTo(12,-132,12,-106,26,-126);c.stroke();
         txt(c,'TrackVibe',0,30,'600 84px Outfit,system-ui',NAVY,'center',-2);c.restore();
         const s2=eo(cl((t-T5-.9)/.8));c.globalAlpha=s2;txt(c,'DESENVOLVIDO POR ERICK CESAR',VW/2,VH/2+108+(1-s2)*10,'500 17px Outfit,system-ui','#6E7A87','center',4);c.globalAlpha=1}
-      if(t<T)requestAnimationFrame(frame);else{rec.stop()}
     };
-    requestAnimationFrame(frame);
-    await stopped;if(cancelled)return;
+    const redraw=async()=>{if(!ml)return;if(typeof ml.redraw==='function')ml.redraw();else{ml.triggerRepaint();await new Promise(ok=>requestAnimationFrame(ok))}};
+    const encCfg=await pickEncoder(cv.width,cv.height,FPS);
+    let blob=null,type='video/mp4',ext='mp4';
+    if(encCfg){
+      st('Gerando vídeo em '+(SC>1?'Full HD':'HD')+' · mantenha a tela ligada');
+      await loadScript('vendor/mp4-muxer.js');
+      const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cv.width,height:cv.height,frameRate:FPS},fastStart:'in-memory'});
+      let encErr=null;const ve=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{encErr=e}});
+      ve.configure(encCfg);
+      const N=Math.round(T*FPS),idleWait=ms=>new Promise(ok=>{let d=false;const f=()=>{if(!d){d=true;ok()}};ml.once('idle',f);setTimeout(f,ms)});
+      for(let i=0;i<N;i++){
+        if(cancelled){try{ve.close()}catch(e){}return}
+        if(encErr)throw encErr;
+        const t=i/FPS,stt=camAt(t);
+        if(ml){applyCam(stt);if(!ml.areTilesLoaded())await idleWait(1500);await redraw()}
+        paint(t,stt);
+        const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
+        ve.encode(vf,{keyFrame:i%(FPS*2)===0});vf.close();
+        while(ve.encodeQueueSize>3)await new Promise(ok=>setTimeout(ok,4));
+        if(i%3===0){bar(.3+.7*i/N);await new Promise(ok=>setTimeout(ok,0))}
+      }
+      await ve.flush();ve.close();muxer.finalize();
+      blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
+    }else{
+      const mime=pickMime();const stream=cv.captureStream(FPS);
+      const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:10e6}:{videoBitsPerSecond:10e6});const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+      const stopped=new Promise(ok=>rec.onstop=ok);
+      st('Gravando · mantenha a tela ligada');
+      let t0=null;rec.start();
+      const frame=now=>{
+        if(cancelled){try{rec.stop()}catch(e){}return}
+        if(t0==null)t0=now;const t=(now-t0)/1000;bar(.3+.7*Math.min(1,t/T));
+        const stt=camAt(t);applyCam(stt);paint(t,stt);
+        if(t<T)requestAnimationFrame(frame);else rec.stop();
+      };
+      requestAnimationFrame(frame);
+      await stopped;if(cancelled)return;
+      type=(rec.mimeType||mime||'video/webm').split(';')[0];ext=type.includes('mp4')?'mp4':'webm';blob=new Blob(chunks,{type});
+    }
     cleanupFns.forEach(f=>{try{f()}catch(e){}});cleanupFns.length=0;
-    const type=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm';
-    const blob=new Blob(chunks,{type}),d=new Date(r.start),fname=`TrackVibe_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.${ext}`;
+    const d=new Date(r.start),fname=`TrackVibe_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.${ext}`;
     const url=URL.createObjectURL(blob);
-    $('vTitle').textContent='Vídeo pronto';bar(1);st(ext==='mp4'?'Toque em Compartilhar para mandar no status.':'Seu navegador gravou em WebM. Se o app não aceitar, baixe e converta para MP4.');
+    $('vTitle').textContent='Vídeo pronto';bar(1);st((ext==='mp4'?'MP4 '+(SC>1?'Full HD 1080×1920':'HD 720×1280')+' · 30 s. Toque em Compartilhar para mandar no status.':'Seu navegador gravou em WebM. Se o app não aceitar, baixe e converta para MP4.'));
     $('vStage').innerHTML=`<video src="${url}" autoplay loop muted playsinline controls></video>`;
     const file=new File([blob],fname,{type});const canShare=(NATIVE&&FSP&&SHP)||(navigator.canShare&&navigator.canShare({files:[file]}));
     $('vActs').innerHTML=`${canShare?`<button class="p" id="vShare">Compartilhar</button>`:''}<button id="vDl">${NATIVE?'Salvar':'Baixar vídeo'}</button><button id="vClose">Fechar</button>`;
