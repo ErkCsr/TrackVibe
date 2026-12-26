@@ -27,7 +27,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      # o runner ubuntu-latest já traz o Android SDK (ANDROID_HOME)
 
       - name: Instalar dependências
         run: npm install --no-audit --no-fund
