@@ -47,10 +47,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--fg);font-size:14px
   padding-top:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));padding-bottom:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))}
 button{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.app{max-width:1120px;margin:0 auto;padding-block:18px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+.app{max-width:560px;margin:0 auto;padding-block:18px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 .col{display:grid;gap:22px;align-content:start;min-width:0}
-@media (min-width:980px){.app{grid-template-columns:minmax(0,440px) minmax(0,1fr);align-items:start}.col.right{position:sticky;top:18px}}
+
 
 /* superfícies */
 .neu{background:var(--surf);border-radius:var(--r);box-shadow:var(--sh);padding:18px;min-width:0;position:relative}
@@ -177,7 +177,7 @@ button{font:inherit;color:inherit}
 .mapcard{padding:12px}
 .mapwell{position:relative;overflow:hidden;border-radius:24px;box-shadow:var(--in)}
 #map{height:min(60vh,520px);min-height:330px;border-radius:24px;background:var(--bg);z-index:0}
-@media (min-width:980px){#map{height:calc(100vh - 360px);min-height:420px}}
+
 .mapbar{position:absolute;z-index:500;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .mapbar>*{pointer-events:auto}
 .seg{display:inline-flex;background:var(--surf);border-radius:999px;padding:4px;position:relative;box-shadow:var(--sh-sm)}
@@ -333,17 +333,47 @@ button{font:inherit;color:inherit}
 .plan .awake b{display:block;font-size:14px;font-weight:500}
 .plan .awake span{font-size:11.5px;color:var(--muted)}
 .plan .awake .tgl{margin-top:0;flex:none}
+
+/* caixas organizáveis */
+.cards{display:grid;gap:22px;min-width:0}
+.ctrlwrap{display:grid;gap:14px;min-width:0}
+.ctrlwrap .hint{margin:0}
+/* caixa de resumo: números grandes para bater o olho */
+.resumo{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;padding:16px 18px;border-radius:26px}
+.resumo .rs{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px}
+.resumo .rs+.rs{border-left:1px solid var(--line);padding-left:12px}
+.resumo small{flex-basis:100%;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.resumo b{font-size:clamp(25px,7.8vw,40px);font-weight:500;line-height:1.05;letter-spacing:-.03em}
+.resumo u{text-decoration:none;font-size:12px;color:var(--muted)}
+/* ajustes */
+.lay{display:grid;gap:10px}
+.lrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:20px;background:var(--surf);border:1px solid var(--line);touch-action:none;position:relative}
+.lrow.drag{z-index:5;box-shadow:0 16px 34px -14px var(--glow);border-color:var(--accent2);scale:1.02}
+.lrow.off .ln{opacity:.45}
+.grip{width:34px;height:40px;display:grid;place-items:center;color:var(--muted);cursor:grab;border:0;background:none;border-radius:10px;touch-action:none}
+.grip:active{cursor:grabbing}
+.grip:focus-visible{outline:2px solid var(--accent2)}
+.ln{flex:1;min-width:0}
+.ln b{display:block;font-size:14px;font-weight:500}
+.ln span{font-size:11.5px;color:var(--muted)}
+.tgl.sm{margin-top:0;width:54px;height:30px;flex:none}
+.tgl.sm::after{width:22px;height:22px}
+.tgl.sm[aria-checked="true"]::after{transform:translateX(24px)}
+.tgl:disabled{opacity:.5;cursor:default}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.presets button{padding:12px;font-size:13px}
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:999px;border:1px solid var(--line);margin-top:8px}
+.seg3 button{border:0;background:none;border-radius:999px;padding:9px 6px;font-size:13px;color:var(--muted);cursor:pointer}
+.seg3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 </style>
 </head>
 <body>
 <div class="app">
-<section class="col left">
-
   <article class="neu topcard" data-enter>
     <div class="toprow">
       <div class="when"><div class="d num" id="dDate">--/--</div><div class="t num" id="dTime">--:--</div></div>
       <div class="btns">
-        <button class="rbtn" id="themeBtn" aria-label="Alternar tema branco ou preto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button class="rbtn" id="gearBtn" aria-label="Ajustes: organizar caixas e tema"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         <button class="rbtn avbtn" id="avBtn" aria-label="Meu perfil"><span>?</span></button>
       </div>
     </div>
@@ -358,7 +388,13 @@ button{font:inherit;color:inherit}
     <p class="rsub" id="rSub">Sem KMZ: o trajeto é desenhado pelo GPS enquanto você anda.</p>
   </article>
 
-  <article class="neu dialcard" id="hero" data-enter>
+  <div class="cards" id="cards">
+  <article class="neu resumo" data-card="resumo" data-enter>
+    <div class="rs"><small>Tempo</small><b class="num" id="rsT">0:00</b></div>
+    <div class="rs"><small>Percorrido</small><b class="num" id="rsD">0,00</b><u>km</u></div>
+    <div class="rs"><small>Velocidade</small><b class="num" id="rsV">0,0</b><u>km/h</u></div>
+  </article>
+  <article class="neu dialcard" id="hero" data-card="dial" data-enter>
     <div class="dial">
       <div class="face"></div>
       <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -385,8 +421,8 @@ button{font:inherit;color:inherit}
       <div><small id="hRemL">Restante</small><b class="num" id="hRem">—</b></div>
     </div>
   </article>
-
-  <div class="well pillrow" data-enter>
+  <div class="ctrlwrap" data-card="controls" data-enter>
+  <div class="well pillrow">
     <button class="pill" id="mainBtn"></button>
     <button class="side" id="sideBtn" aria-label="Importar KMZ">
       <svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><circle id="holdRing" style="opacity:0" cx="28" cy="28" r="26" fill="none" stroke="var(--bad)" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
@@ -394,8 +430,8 @@ button{font:inherit;color:inherit}
     </button>
   </div>
   <p class="hint" id="hint">A hora de início é registrada no toque.</p>
-
-  <div class="tiles" data-enter>
+  </div>
+  <div class="tiles" data-card="tiles" data-enter>
     <div class="tl tall">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4 0 4-8 8-8s4 4 8 4M4 5h4M16 5h4"/></svg>
       <div class="big num" id="pctBig">0%</div>
@@ -425,18 +461,14 @@ button{font:inherit;color:inherit}
     </div>
   </div>
 
-  <article class="neu plan" data-enter>
+  <article class="neu plan" data-card="plan" data-enter>
     <div><div class="lbl" id="kVelLbl">Bike · velocidade planejada</div>
       <div class="pv"><button class="rbtn" id="vMinus" aria-label="Diminuir velocidade">−</button><b class="num" id="kVel">10<u>km/h</u></b><button class="rbtn" id="vPlus" aria-label="Aumentar velocidade">+</button></div></div>
     <div class="est"><div class="lbl">Tempo estimado</div><b class="num" id="kEst">—</b></div>
     <div class="awake"><div><b>Tela sempre ligada</b><span>durante o percurso, como num app de navegação</span></div><button class="tgl" id="awakeTgl" role="switch" aria-checked="true" aria-label="Tela sempre ligada durante o percurso"></button></div>
     <div class="sub" id="etaNowLine">Na rota livre não há ponto de chegada.</div>
   </article>
-
-</section>
-<section class="col right">
-
-  <article class="neu mapcard" data-enter>
+  <article class="neu mapcard" data-card="map" data-enter>
     <div class="mapwell">
       <div id="map" aria-label="Mapa do percurso com sua posição"></div>
       <div class="mapbar">
@@ -451,8 +483,7 @@ button{font:inherit;color:inherit}
       <div class="offroute" id="offroute" hidden>Fora da rota · 0 m</div>
     </div>
   </article>
-
-  <article class="neu profile" data-enter>
+  <article class="neu profile" data-card="profile" data-enter>
     <div class="ch">
       <div><h3>Perfil de elevação</h3><span id="profSrc">—</span></div>
       <div class="legend"><span><i></i>Terreno</span><span><i class="gpsl"></i>GPS</span></div>
@@ -466,8 +497,7 @@ button{font:inherit;color:inherit}
       <div><small>Rampa mais forte</small><b class="num" id="pGr">—</b></div>
     </div>
   </article>
-
-  <article class="neu" id="histCard" data-enter>
+  <article class="neu" id="histCard" data-card="hist" data-enter>
     <div class="ch">
       <div><h3>Histórico de voltas</h3><span id="hSub">salvo neste celular</span></div>
       <div class="hhead">
@@ -479,13 +509,12 @@ button{font:inherit;color:inherit}
     <svg id="hchart" role="img" aria-label="Tempo de cada volta comparado à estimativa"></svg>
     <div class="hlist" id="hlist"></div>
   </article>
+  </div>
 
   <footer class="foot" data-enter>
-    <span>TrackVibe · mantenha o app aberto durante o percurso.</span>
+    <span id="verTxt">TrackVibe</span>
     <span id="simLinks"><button id="simBtn">Simular percurso (teste)</button> · <button id="simClear" disabled>Limpar simulação</button></span>
   </footer>
-
-</section>
 </div>
 
 <div class="sheet-bg" id="sheetBg" hidden></div>
@@ -867,7 +896,7 @@ function renderPlan(){
   $('kEst').textContent=RT?dur(estFor(RT.LEN,vPlan())):'—';
 }
 function renderSpeed(){
-  const v=Math.max(0,fixSpd||0);$('spdNow').innerHTML=`${nf1.format(v)}<u>km/h</u>`;
+  const v=Math.max(0,fixSpd||0);$('spdNow').innerHTML=`${nf1.format(v)}<u>km/h</u>`;$('rsV').textContent=nf1.format(v);
   $('spdMax').textContent=nf1.format(S?S.maxSpd||0:0);
 }
 function movingSec(s,t){t=t||nowMs();const endT=s.end||t;return Math.max(0,(endT-s.start-(s.pausedMs||0)-(s.paused&&!s.end?endT-s.pauseAt:0))/1000)}
@@ -893,6 +922,7 @@ function renderLive(){
     btn.classList.remove('paused');btn.innerHTML='<span class="dot"></span><span>Iniciar percurso</span>';
     $('modeTxt').innerHTML=`${ICON.sm[md]} ${MODES[md].label} · agora`;
     $('pacePulse').className='pulse';
+    $('rsT').textContent=S&&S.end?dur(movingSec(S)):'0:00';$('rsD').textContent=nf2.format(S&&S.end?S.gpsDist/1000:0);
     if(S&&S.end){const mv=movingSec(S);$('clock').textContent=dur(mv,mv>=3600);$('clockSub').textContent='em movimento';$('hStart').textContent=hhmm(S.start);$('hEta').textContent=free?String(S.pauses||0):hhmm(S.end);$('hRem').textContent=free?`${nf2.format(S.gpsDist/1000)} km`:`${nf2.format(Math.max(0,len-S.prog)/1000)} km`;setDial(free?1:S.prog/len,mv);setPct(free?null:S.prog/len,S.prog,S.gpsDist);return}
     $('clock').textContent='00:00';$('clockSub').textContent=RT?`estimado ${dur(estFor(RT.LEN,vPlan()))}`:'rota livre';$('hStart').textContent='--:--';$('hEta').textContent=free?'0':'--:--';$('hRem').textContent=free?'0,00 km':`${nf2.format(len/1000)} km`;$('heroProg').style.width='0';doneLine.setLatLngs([]);liveLine.setLatLngs([]);
     setDial(0,0,true);setPct(free?null:0,0,0);
@@ -907,7 +937,7 @@ function renderLive(){
   $('modeTxt').innerHTML=`${ICON.sm[S.mode]} ${MODES[S.mode].label} · agora`;
   btn.classList.toggle('paused',!!S.paused);
   btn.innerHTML=S.paused?`${ICON.play}<span><b style="font-weight:600">Retomar</b> · pausado</span>`:`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><span><b style="font-weight:600">Pausar</b> · ${verb.toLowerCase()}</span>`;
-  $('clock').textContent=dur(el,el>=3600);
+  $('clock').textContent=dur(el,el>=3600);$('rsT').textContent=dur(el);$('rsD').textContent=nf2.format(S.gpsDist/1000);
   $('clockSub').textContent=pausedNow>=1000?`pausado ${dur(pausedNow/1000)}`:(free?'em movimento':`de ${dur(S.est)}`);
   $('hStart').textContent=hhmm(S.start);
   if(free){$('hEta').textContent=String(S.pauses||0);$('hRem').textContent=`${nf2.format(S.gpsDist/1000)} km`;$('heroProg').style.width='0'}
@@ -1527,14 +1557,80 @@ function drawStats(c,a,tt,r,avg,up){
 }
 
 /* ===== tema ===== */
-$('themeBtn').onclick=e=>{
-  const root=document.documentElement,cur=root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),nx=cur==='dark'?'light':'dark';
-  const apply=()=>{root.dataset.theme=nx;store.set('theme',nx);drawRouteLayers();styleLines();if(S)renderLive();drawHistChart()};
+function applyTheme(mode,e){
+  const root=document.documentElement;
+  const apply=()=>{if(mode==='auto')delete root.dataset.theme;else root.dataset.theme=mode;store.set('theme',mode);drawRouteLayers();styleLines();if(S)renderLive();drawHistChart()};
   if(!document.startViewTransition||reduce){apply();return}
-  const x=e.clientX,y=e.clientY,r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  const x=e?e.clientX:innerWidth/2,y=e?e.clientY:innerHeight/2,r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
   document.startViewTransition(apply).ready.then(()=>document.documentElement.animate({clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${r}px at ${x}px ${y}px)`]},{duration:750,easing:'cubic-bezier(.65,0,.35,1)',pseudoElement:'::view-transition-new(root)'}));
-};
-{const t=store.get('theme');if(t)document.documentElement.dataset.theme=t}
+}
+{const t=store.get('theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}
+
+/* ===== caixas organizáveis (engrenagem) ===== */
+const CARDS=[
+  {id:'dial',name:'Cronômetro',desc:'relógio, velocidade agora, início e término'},
+  {id:'controls',name:'Controles',desc:'iniciar, pausar e finalizar · sempre visível',lock:true},
+  {id:'resumo',name:'Resumo',desc:'tempo, km e velocidade em números grandes'},
+  {id:'tiles',name:'Percorrido, ritmo e média',desc:'progresso da rota, ritmo vs. plano, pausa automática'},
+  {id:'plan',name:'Planejamento',desc:'velocidade planejada, estimativa e tela ligada'},
+  {id:'map',name:'Mapa',desc:'sua posição, trajeto e satélite em 3D'},
+  {id:'profile',name:'Perfil de elevação',desc:'subidas e descidas do percurso'},
+  {id:'hist',name:'Histórico',desc:'voltas anteriores, exportar e importar'}];
+const DEF_LAYOUT=CARDS.map(c=>({id:c.id,on:true}));
+let LAYOUT=(()=>{const st=store.get('layout');if(!Array.isArray(st))return DEF_LAYOUT.map(x=>({...x}));
+  const ids=new Set(CARDS.map(c=>c.id)),out=st.filter(x=>x&&ids.has(x.id)).map(x=>({id:x.id,on:x.on!==false}));
+  CARDS.forEach((c,i)=>{if(!out.find(x=>x.id===c.id))out.splice(Math.min(i,out.length),0,{id:c.id,on:true})});return out})();
+function applyLayout(){
+  const box=$('cards');
+  LAYOUT.forEach(it=>{const el=box.querySelector(`[data-card="${it.id}"]`);if(!el)return;box.appendChild(el);const lock=CARDS.find(c=>c.id===it.id).lock;el.hidden=!(it.on||lock)});
+  setTimeout(()=>{try{map.resize()}catch(e){}drawProfile();drawHistChart()},60);
+}
+function saveLayout(){store.set('layout',LAYOUT);applyLayout()}
+function openSettings(){
+  const th=store.get('theme')||'auto';
+  const row=it=>{const c=CARDS.find(x=>x.id===it.id);return `<div class="lrow${it.on||c.lock?'':' off'}" data-id="${c.id}">
+    <button class="grip" aria-label="Arrastar ${esc(c.name)} (setas para mover)"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>
+    <div class="ln"><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></div>
+    <button class="tgl sm" role="switch" aria-checked="${it.on||c.lock?'true':'false'}" aria-label="Mostrar ${esc(c.name)}"${c.lock?' disabled':''}></button></div>`};
+  openSheet(`
+    <div class="sum-h"><div><div class="eyebrow"><i></i>Ajustes</div><h2>Organizar a tela</h2><p class="verdict" style="color:var(--muted)">Arraste pelo ⋮⋮ para mudar a ordem. Desligue o que não quer ver.</p></div></div>
+    <div class="presets"><button class="ghost" data-pre="full">Completo</button><button class="ghost" data-pre="mapres">Só mapa e resumo</button></div>
+    <div class="lay" id="lay">${LAYOUT.map(row).join('')}</div>
+    <div class="card"><div class="lbl">Tema</div><div class="seg3" id="thSeg"><button data-th="auto" aria-pressed="${th==='auto'}">Automático</button><button data-th="light" aria-pressed="${th==='light'}">Branco</button><button data-th="dark" aria-pressed="${th==='dark'}">Preto</button></div></div>
+    <div class="btnrow"><button class="ghost" id="layReset">Restaurar padrão</button><button class="solidb" id="layOk">Pronto</button></div>`);
+  const list=$('lay');
+  const sync=()=>{LAYOUT=[...list.children].map(r=>({id:r.dataset.id,on:r.querySelector('.tgl').getAttribute('aria-checked')==='true'}));saveLayout()};
+  const flip=fn=>{const rows=[...list.children],before=new Map(rows.map(r=>[r,r.getBoundingClientRect().top]));fn();
+    rows.forEach(r=>{if(r.classList.contains('drag'))return;const d=before.get(r)-r.getBoundingClientRect().top;if(d&&!reduce)r.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})})};
+  list.querySelectorAll('.lrow').forEach(r=>{
+    const g=r.querySelector('.grip'),t=r.querySelector('.tgl');
+    t.onclick=()=>{if(t.disabled)return;const on=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',on);r.classList.toggle('off',!on);sync()};
+    g.onpointerdown=e=>{e.preventDefault();r.classList.add('drag');
+      const mv=ev=>{for(const o of list.children){if(o===r)continue;const bb=o.getBoundingClientRect();if(ev.clientY>bb.top&&ev.clientY<bb.bottom){const after=ev.clientY>bb.top+bb.height/2;const ref=after?o.nextSibling:o;if(ref!==r&&ref!==r.nextSibling)flip(()=>list.insertBefore(r,ref));break}}};
+      // escuta na janela: mover a linha no DOM solta a captura do ponteiro
+      const up=()=>{r.classList.remove('drag');window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);sync()};
+      window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)};
+    g.onkeydown=e=>{if(e.key==='ArrowUp'&&r.previousElementSibling){e.preventDefault();flip(()=>list.insertBefore(r,r.previousElementSibling));g.focus();sync()}
+      else if(e.key==='ArrowDown'&&r.nextElementSibling){e.preventDefault();flip(()=>list.insertBefore(r.nextElementSibling,r));g.focus();sync()}};
+  });
+  document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.pre==='full')LAYOUT=DEF_LAYOUT.map(x=>({...x}));
+    else{const first=['resumo','map','controls'];LAYOUT=[...first.map(id=>({id,on:true})),...CARDS.filter(c=>!first.includes(c.id)).map(c=>({id:c.id,on:false}))]}
+    saveLayout();closeSheet();setTimeout(openSettings,450);toast(b.dataset.pre==='full'?'Tela completa.':'Só mapa e resumo (os controles ficam sempre).')});
+  $('layReset').onclick=()=>{LAYOUT=DEF_LAYOUT.map(x=>({...x}));saveLayout();closeSheet();setTimeout(openSettings,450)};
+  $('layOk').onclick=closeSheet;
+  $('thSeg').querySelectorAll('button').forEach(b=>b.onclick=e=>{$('thSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));applyTheme(b.dataset.th,e)});
+}
+$('gearBtn').onclick=openSettings;
+applyLayout();
+
+/* ===== versão no rodapé ===== */
+const TV_VERSION='__TV_VERSION__';
+(function showVersion(){const el=$('verTxt');
+  if(!TV_VERSION.startsWith('__')){el.textContent=`TrackVibe · versão ${TV_VERSION}`;return}
+  el.textContent='TrackVibe · versão web';
+  fetch('https://api.github.com/repos/ErkCsr/TrackVibe/releases/tags/apk-latest').then(r=>r.ok?r.json():null).then(j=>{const m=j&&String(j.name||'').match(/(\d+\.\d+)/);if(m)el.textContent=`TrackVibe · versão ${m[1]}`}).catch(()=>{});
+})();
 
 /* ===== entrada ===== */
 function enter(){if(reduce)return;
