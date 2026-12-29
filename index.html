@@ -327,6 +327,12 @@ button{font:inherit;color:inherit}
 .pill,.solidb,.vbtn,.hbtn.dark,.mapchip,.toast{box-shadow:none!important}
 .hbtn.dark{border:0}
 .pill.paused{border:1px solid var(--line)}
+
+.plan .awake{flex-basis:100%;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--line)}
+.plan .awake>div{flex:1;min-width:0}
+.plan .awake b{display:block;font-size:14px;font-weight:500}
+.plan .awake span{font-size:11.5px;color:var(--muted)}
+.plan .awake .tgl{margin-top:0;flex:none}
 </style>
 </head>
 <body>
@@ -423,6 +429,7 @@ button{font:inherit;color:inherit}
     <div><div class="lbl" id="kVelLbl">Bike · velocidade planejada</div>
       <div class="pv"><button class="rbtn" id="vMinus" aria-label="Diminuir velocidade">−</button><b class="num" id="kVel">10<u>km/h</u></b><button class="rbtn" id="vPlus" aria-label="Aumentar velocidade">+</button></div></div>
     <div class="est"><div class="lbl">Tempo estimado</div><b class="num" id="kEst">—</b></div>
+    <div class="awake"><div><b>Tela sempre ligada</b><span>durante o percurso, como num app de navegação</span></div><button class="tgl" id="awakeTgl" role="switch" aria-checked="true" aria-label="Tela sempre ligada durante o percurso"></button></div>
     <div class="sub" id="etaNowLine">Na rota livre não há ponto de chegada.</div>
   </article>
 
@@ -983,7 +990,17 @@ function openStart(isSim){
   $('stCancel').onclick=closeSheet;
   $('stGo').onclick=()=>{MODE=m;store.set('mode',MODE);renderPlan();closeSheet();if(isSim)startSim();else startRide(false)};
 }
-async function lockScreen(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+/* tela sempre ligada durante o percurso (como apps de navegação) */
+let AWAKE=store.get('awake')??true;
+function renderAwake(){$('awakeTgl').setAttribute('aria-checked',AWAKE?'true':'false')}
+async function screenOn(on){
+  if(TN&&TN.keepAwake){try{await TN.keepAwake({on})}catch(e){}}
+  if(on){try{if('wakeLock' in navigator&&!(wakeLock&&!wakeLock.released))wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
+  else{try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null}
+}
+async function lockScreen(){screenOn(!!(AWAKE&&S&&!S.end))}
+$('awakeTgl').onclick=()=>{AWAKE=!AWAKE;store.set('awake',AWAKE);renderAwake();lockScreen();toast(AWAKE?'Tela sempre ligada durante o percurso.':'A tela apaga no tempo normal do celular. O percurso continua sendo gravado.',3500)};
+renderAwake();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S&&!S.end)lockScreen()});
 function startRide(isSim){
   if(histMode)exitHistMap();
@@ -1007,7 +1024,7 @@ function finishRide(){
   if(!S.free&&ELEV)rec.prof=ELEV.filter(e=>e.d<=S.prog+50).map(e=>({d:Math.round(e.d),z:Math.round(e.z*10)/10}));
   if(!sim){HIST=[rec,...HIST.filter(r=>r.start!==rec.start)];saveHist();renderHist();store.set('ride',S)}
   else S.lastRec=rec;
-  try{wakeLock&&wakeLock.release()}catch(e){}
+  screenOn(false);
   const wasSim=!!sim;sim=null;renderLive();showSummary(rec);setTimeout(()=>fitAll(),400);if(BG&&!wasSim)setTimeout(startGeo,300);
   $('hint').textContent='A hora de início é registrada no toque.';
   if(!rec.prof)demForTrack(rec).then(p=>{if(p){rec.prof=p;if(!wasSim)saveHist()}});
@@ -1034,6 +1051,7 @@ function startSim(){
     if(sim.d>=RT.LEN)finishRide()},250);
 }
 function clearSimState(silent){
+  screenOn(false);
   if(sim){clearInterval(sim.h);sim=null}
   if(S&&S.sim){S=null;doneLine.setLatLngs([]);liveLine.setLatLngs([]);renderLive();renderSpeed();drawProfile();$('hint').textContent='A hora de início é registrada no toque.';if(!silent)toast('Simulação limpa.')}
   else if(!silent)toast('Não há simulação para limpar.');
