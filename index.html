@@ -20,7 +20,7 @@
   --accent:#0E2A47;--accent2:#1E4E86;--on-accent:#FFFFFF;--glow:rgba(14,42,71,.45);
   --tile:#0E2A47;--on-tile:#EAF6FF;--tile-muted:rgba(234,246,255,.62);--tile-hi:#BFF5CF;
   --route:#0E2A47;--done:#22B866;--me:#2F6BFF;
-  --good:#15985A;--good-bg:#D9F3E4;--bad:#CF3F36;--bad-bg:#F8E0DE;--warn:#A9721A;--warn-bg:#F6ECD6;
+  --good:#15985A;--good-bg:#D9F3E4;--orange:#D97A12;--bad:#CF3F36;--bad-bg:#F8E0DE;--warn:#A9721A;--warn-bg:#F6ECD6;
   --font:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.36,.64,1);
   --r:30px;--sh:9px 9px 22px var(--lo),-9px -9px 22px var(--hi);--sh-sm:5px 5px 12px var(--lo),-5px -5px 12px var(--hi);
@@ -32,13 +32,13 @@
   --accent:#C9F6D6;--accent2:#9BE8B4;--on-accent:#0B1A12;--glow:rgba(201,246,214,.35);
   --tile:#C9F6D6;--on-tile:#0B1A12;--tile-muted:rgba(11,26,18,.6);--tile-hi:#0E2A47;
   --route:#C9F6D6;--done:#1E9E57;--me:#6A9BFF;
-  --good:#5BD69A;--good-bg:#12301F;--bad:#FF7A70;--bad-bg:#3A1714;--warn:#E6B45A;--warn-bg:#3A2D12;color-scheme:dark}}
+  --good:#5BD69A;--good-bg:#12301F;--orange:#F2A54A;--bad:#FF7A70;--bad-bg:#3A1714;--warn:#E6B45A;--warn-bg:#3A2D12;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#101214;--surf:#131618;--hi:#1C2023;--lo:#060708;--fg:#EEF4F0;--muted:#8C978F;--line:rgba(238,244,240,.07);
   --accent:#C9F6D6;--accent2:#9BE8B4;--on-accent:#0B1A12;--glow:rgba(201,246,214,.35);
   --tile:#C9F6D6;--on-tile:#0B1A12;--tile-muted:rgba(11,26,18,.6);--tile-hi:#0E2A47;
   --route:#C9F6D6;--done:#1E9E57;--me:#6A9BFF;
-  --good:#5BD69A;--good-bg:#12301F;--bad:#FF7A70;--bad-bg:#3A1714;--warn:#E6B45A;--warn-bg:#3A2D12;color-scheme:dark}
+  --good:#5BD69A;--good-bg:#12301F;--orange:#F2A54A;--bad:#FF7A70;--bad-bg:#3A1714;--warn:#E6B45A;--warn-bg:#3A2D12;color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -365,6 +365,10 @@ button{font:inherit;color:inherit}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:999px;border:1px solid var(--line);margin-top:8px}
 .seg3 button{border:0;background:none;border-radius:999px;padding:9px 6px;font-size:13px;color:var(--muted);cursor:pointer}
 .seg3 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+/* resumo: cor do tempo pelo ritmo vs. velocidade planejada */
+.resumo .tag{flex-basis:100%;font-style:normal;font-size:11px;font-weight:500;margin-top:2px;min-height:14px}
+.resumo .pace-good{color:var(--good)}.resumo .pace-warn{color:var(--orange)}.resumo .pace-bad{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -390,7 +394,7 @@ button{font:inherit;color:inherit}
 
   <div class="cards" id="cards">
   <article class="neu resumo" data-card="resumo" data-enter>
-    <div class="rs"><small>Tempo</small><b class="num" id="rsT">0:00</b></div>
+    <div class="rs rsTime"><small>Tempo</small><b class="num" id="rsT">0:00</b><em class="tag" id="rsTag"></em></div>
     <div class="rs"><small>Percorrido</small><b class="num" id="rsD">0,00</b><u>km</u></div>
     <div class="rs"><small>Velocidade</small><b class="num" id="rsV">0,0</b><u>km/h</u></div>
   </article>
@@ -899,6 +903,13 @@ function renderSpeed(){
   const v=Math.max(0,fixSpd||0);$('spdNow').innerHTML=`${nf1.format(v)}<u>km/h</u>`;$('rsV').textContent=nf1.format(v);
   $('spdMax').textContent=nf1.format(S?S.maxSpd||0:0);
 }
+// verde: 10% ou mais à frente · laranja: de 5% atrás a 10% à frente · vermelho: mais de 5% atrás
+function setRsPace(el,dist,v){
+  const t=$('rsT'),tag=$('rsTag');t.classList.remove('pace-good','pace-warn','pace-bad');tag.className='tag';
+  if(!v||el<10||dist<10){tag.textContent='';return}
+  const exp=dist/(v/3.6),pct=(exp-el)/exp*100,cls=pct>=10?'pace-good':pct>=-5?'pace-warn':'pace-bad';
+  t.classList.add(cls);tag.classList.add(cls);tag.textContent=Math.abs(pct)<0.5?'no plano':pct>0?`${nf0.format(pct)}% à frente`:`${nf0.format(-pct)}% atrás`;
+}
 function movingSec(s,t){t=t||nowMs();const endT=s.end||t;return Math.max(0,(endT-s.start-(s.pausedMs||0)-(s.paused&&!s.end?endT-s.pauseAt:0))/1000)}
 function setDial(frac,secs,reset){
   frac=Math.max(0,Math.min(1,frac||0));$('dialArc').style.strokeDashoffset=100-frac*100;
@@ -923,6 +934,7 @@ function renderLive(){
     $('modeTxt').innerHTML=`${ICON.sm[md]} ${MODES[md].label} · agora`;
     $('pacePulse').className='pulse';
     $('rsT').textContent=S&&S.end?dur(movingSec(S)):'0:00';$('rsD').textContent=nf2.format(S&&S.end?S.gpsDist/1000:0);
+    if(S&&S.end)setRsPace(movingSec(S),S.prog,S.vPlan);else setRsPace(0,0,0);
     if(S&&S.end){const mv=movingSec(S);$('clock').textContent=dur(mv,mv>=3600);$('clockSub').textContent='em movimento';$('hStart').textContent=hhmm(S.start);$('hEta').textContent=free?String(S.pauses||0):hhmm(S.end);$('hRem').textContent=free?`${nf2.format(S.gpsDist/1000)} km`:`${nf2.format(Math.max(0,len-S.prog)/1000)} km`;setDial(free?1:S.prog/len,mv);setPct(free?null:S.prog/len,S.prog,S.gpsDist);return}
     $('clock').textContent='00:00';$('clockSub').textContent=RT?`estimado ${dur(estFor(RT.LEN,vPlan()))}`:'rota livre';$('hStart').textContent='--:--';$('hEta').textContent=free?'0':'--:--';$('hRem').textContent=free?'0,00 km':`${nf2.format(len/1000)} km`;$('heroProg').style.width='0';doneLine.setLatLngs([]);liveLine.setLatLngs([]);
     setDial(0,0,true);setPct(free?null:0,0,0);
@@ -937,7 +949,7 @@ function renderLive(){
   $('modeTxt').innerHTML=`${ICON.sm[S.mode]} ${MODES[S.mode].label} · agora`;
   btn.classList.toggle('paused',!!S.paused);
   btn.innerHTML=S.paused?`${ICON.play}<span><b style="font-weight:600">Retomar</b> · pausado</span>`:`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg><span><b style="font-weight:600">Pausar</b> · ${verb.toLowerCase()}</span>`;
-  $('clock').textContent=dur(el,el>=3600);$('rsT').textContent=dur(el);$('rsD').textContent=nf2.format(S.gpsDist/1000);
+  $('clock').textContent=dur(el,el>=3600);$('rsT').textContent=dur(el);$('rsD').textContent=nf2.format(S.gpsDist/1000);setRsPace(el,S.prog,S.vPlan);
   $('clockSub').textContent=pausedNow>=1000?`pausado ${dur(pausedNow/1000)}`:(free?'em movimento':`de ${dur(S.est)}`);
   $('hStart').textContent=hhmm(S.start);
   if(free){$('hEta').textContent=String(S.pauses||0);$('hRem').textContent=`${nf2.format(S.gpsDist/1000)} km`;$('heroProg').style.width='0'}
@@ -1398,7 +1410,8 @@ async function makeVideo(r){
       let x=(lon-cam.center[0])*111320*Math.cos(cam.center[1]*rad)*s,y=-(lat-cam.center[1])*110540*s;const b=-cam.bearing*rad,xr=x*Math.cos(b)-y*Math.sin(b),yr=x*Math.sin(b)+y*Math.cos(b);
       const pit=cam.pitch*rad,z=1+(-yr)*Math.sin(pit)/1400;const cy=(cam.pt||0)+(VH-(cam.pb||0)-(cam.pt||0))/2;return {x:VW/2+xr/z,y:cy+yr*Math.cos(pit)/z}};
     // gravação: quadro a quadro com WebCodecs (MP4 completo, com duração certa); senão MediaRecorder
-    const T=30,FPS=30,T1=2,T2=3.2,T3=16,T4=17.4,T5=24;
+    // duração pela distância percorrida: até 6 km = 30 s · até 10 km = 45 s · acima de 10 km = 60 s
+    const kmV=(r.gps||TL)/1000,T=kmV>10?60:kmV>6?45:30,FPS=30,T1=2,T2=3.2,T5=T-6,T4=T5-6.6,T3=T4-1.4;
     const avg=r.dur>0?r.gps/r.dur*3.6:0;
     const ov0={center:ctr,zoom:zOv,pitch:48,bearing:-12,pt:300,pb:520};
     const runCam=f=>({center:at(f),zoom:zRun,pitch:60,bearing:headAt(f),pb:360});
@@ -1503,7 +1516,7 @@ async function makeVideo(r){
     cleanupFns.forEach(f=>{try{f()}catch(e){}});cleanupFns.length=0;
     const d=new Date(r.start),fname=`TrackVibe_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.${ext}`;
     const url=URL.createObjectURL(blob);
-    $('vTitle').textContent='Vídeo pronto';bar(1);st((ext==='mp4'?'MP4 '+(SC>1?'Full HD 1080×1920':'HD 720×1280')+' · 30 s. Toque em Compartilhar para mandar no status.':'Seu navegador gravou em WebM. Se o app não aceitar, baixe e converta para MP4.'));
+    $('vTitle').textContent='Vídeo pronto';bar(1);st((ext==='mp4'?'MP4 '+(SC>1?'Full HD 1080×1920':'HD 720×1280')+' · '+T+' s. Toque em Compartilhar para mandar no status.':'Seu navegador gravou em WebM. Se o app não aceitar, baixe e converta para MP4.'));
     $('vStage').innerHTML=`<video src="${url}" autoplay loop muted playsinline controls></video>`;
     const file=new File([blob],fname,{type});const canShare=(NATIVE&&FSP&&SHP)||(navigator.canShare&&navigator.canShare({files:[file]}));
     $('vActs').innerHTML=`${canShare?`<button class="p" id="vShare">Compartilhar</button>`:''}<button id="vDl">${NATIVE?'Salvar':'Baixar vídeo'}</button><button id="vClose">Fechar</button>`;
